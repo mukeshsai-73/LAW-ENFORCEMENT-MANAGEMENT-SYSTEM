@@ -1,0 +1,442 @@
+import java.awt.*;
+import java.awt.event.*;
+import java.io.*;
+import java.util.*;
+import java.util.List;
+
+public class LawEnforcementSystem {
+    public static void main(String[] args) {
+        new LoginFrame();
+    }
+}
+
+/* ====================== LOGIN FRAME ====================== */
+class LoginFrame extends Frame implements ActionListener {
+    TextField usernameField, passwordField;
+    Button loginBtn, signupBtn;
+
+    LoginFrame() {
+        super("Law Enforcement System - Login");
+        setLayout(new GridLayout(4, 2, 10, 10));
+        setSize(400, 250);
+        setBackground(new Color(230, 240, 250));
+
+        add(new Label("Username:", Label.RIGHT));
+        usernameField = new TextField(15);
+        add(usernameField);
+
+        add(new Label("Password:", Label.RIGHT));
+        passwordField = new TextField(15);
+        passwordField.setEchoChar('*');
+        add(passwordField);
+
+        loginBtn = new Button("Login");
+        signupBtn = new Button("Sign Up");
+        add(loginBtn);
+        add(signupBtn);
+
+        loginBtn.addActionListener(this);
+        signupBtn.addActionListener(this);
+
+        addWindowListener(new WindowAdapter() {
+            public void windowClosing(WindowEvent e) {
+                System.exit(0);
+            }
+        });
+
+        setLocationRelativeTo(null);
+        setVisible(true);
+    }
+
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == loginBtn) {
+            String username = usernameField.getText().trim();
+            String password = passwordField.getText().trim();
+            if (UserAuth.login(username, password)) {
+                dispose();
+                new LawEnforcementManagementSystem();
+            } else {
+                showMessage("Invalid username or password!");
+            }
+        } else if (e.getSource() == signupBtn) {
+            dispose();
+            new SignupFrame();
+        }
+    }
+
+    private void showMessage(String msg) {
+        Dialog d = new Dialog(this, "Message", true);
+        d.setLayout(new FlowLayout());
+        d.add(new Label(msg));
+        Button ok = new Button("OK");
+        ok.addActionListener(e -> d.dispose());
+        d.add(ok);
+        d.setSize(250, 120);
+        d.setLocationRelativeTo(null);
+        d.setVisible(true);
+    }
+}
+
+/* ====================== SIGNUP FRAME ====================== */
+class SignupFrame extends Frame implements ActionListener {
+    TextField usernameField, passwordField;
+    Button registerBtn, backBtn;
+
+    SignupFrame() {
+        super("Law Enforcement System - Sign Up");
+        setLayout(new GridLayout(4, 2, 10, 10));
+        setSize(400, 250);
+        setBackground(new Color(230, 240, 250));
+
+        add(new Label("Choose Username:", Label.RIGHT));
+        usernameField = new TextField(15);
+        add(usernameField);
+
+        add(new Label("Choose Password:", Label.RIGHT));
+        passwordField = new TextField(15);
+        passwordField.setEchoChar('*');
+        add(passwordField);
+
+        registerBtn = new Button("Register");
+        backBtn = new Button("Back to Login");
+        add(registerBtn);
+        add(backBtn);
+
+        registerBtn.addActionListener(this);
+        backBtn.addActionListener(this);
+
+        addWindowListener(new WindowAdapter() {
+            public void windowClosing(WindowEvent e) {
+                System.exit(0);
+            }
+        });
+
+        setLocationRelativeTo(null);
+        setVisible(true);
+    }
+
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == registerBtn) {
+            String username = usernameField.getText().trim();
+            String password = passwordField.getText().trim();
+
+            if (username.isEmpty() || password.isEmpty()) {
+                showMessage("All fields are required!");
+                return;
+            }
+
+            if (UserAuth.register(username, password)) {
+                showMessage("Registration successful! Please log in.");
+                dispose();
+                new LoginFrame();
+            } else {
+                showMessage("Username already exists!");
+            }
+        } else if (e.getSource() == backBtn) {
+            dispose();
+            new LoginFrame();
+        }
+    }
+
+    private void showMessage(String msg) {
+        Dialog d = new Dialog(this, "Message", true);
+        d.setLayout(new FlowLayout());
+        d.add(new Label(msg));
+        Button ok = new Button("OK");
+        ok.addActionListener(e -> d.dispose());
+        d.add(ok);
+        d.setSize(250, 120);
+        d.setLocationRelativeTo(null);
+        d.setVisible(true);
+    }
+}
+
+/* ====================== USER AUTHENTICATION ====================== */
+class UserAuth {
+    private static final String USER_FILE = "users.txt";
+
+    public static boolean register(String username, String password) {
+        Map<String, String> users = loadUsers();
+        if (users.containsKey(username)) return false;
+        users.put(username, password);
+        saveUsers(users);
+        return true;
+    }
+
+    public static boolean login(String username, String password) {
+        Map<String, String> users = loadUsers();
+        return password.equals(users.get(username));
+    }
+
+    private static Map<String, String> loadUsers() {
+        Map<String, String> users = new HashMap<>();
+        try (BufferedReader br = new BufferedReader(new FileReader(USER_FILE))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.split(":");
+                if (parts.length == 2) users.put(parts[0], parts[1]);
+            }
+        } catch (IOException ignored) {}
+        return users;
+    }
+
+    private static void saveUsers(Map<String, String> users) {
+        try (BufferedWriter bw = new BufferedWriter(new FileWriter(USER_FILE))) {
+            for (Map.Entry<String, String> entry : users.entrySet()) {
+                bw.write(entry.getKey() + ":" + entry.getValue());
+                bw.newLine();
+            }
+        } catch (IOException e) {
+            System.out.println("Error saving users: " + e.getMessage());
+        }
+    }
+}
+
+/* ====================== MAIN MANAGEMENT SYSTEM ====================== */
+class LawEnforcementManagementSystem extends Frame implements ActionListener {
+    TextField officerIdField, officerNameField, officerRankField, caseIdField, caseNameField, caseStatusField;
+    java.awt.List officerList, caseList, assignedList;
+    Button addOfficerBtn, addCaseBtn, assignBtn, saveBtn, loadBtn, deleteOfficerBtn, deleteCaseBtn, logoutBtn;
+
+    List<Officer> officers = new ArrayList<>();
+    List<CaseRecord> cases = new ArrayList<>();
+
+    public LawEnforcementManagementSystem() {
+        super("Law Enforcement Management System");
+        setLayout(new BorderLayout());
+        setSize(900, 600);
+        setBackground(new Color(240, 248, 255));
+
+        Panel inputPanel = new Panel(new GridLayout(3, 1));
+
+        Panel officerPanel = new Panel(new FlowLayout());
+        officerPanel.add(new Label("Officer ID:"));
+        officerIdField = new TextField(5);
+        officerPanel.add(officerIdField);
+        officerPanel.add(new Label("Name:"));
+        officerNameField = new TextField(10);
+        officerPanel.add(officerNameField);
+        officerPanel.add(new Label("Rank:"));
+        officerRankField = new TextField(10);
+        officerPanel.add(officerRankField);
+        addOfficerBtn = new Button("Add Officer");
+        officerPanel.add(addOfficerBtn);
+        deleteOfficerBtn = new Button("Delete Officer");
+        officerPanel.add(deleteOfficerBtn);
+        inputPanel.add(officerPanel);
+
+        Panel casePanel = new Panel(new FlowLayout());
+        casePanel.add(new Label("Case ID:"));
+        caseIdField = new TextField(5);
+        casePanel.add(caseIdField);
+        casePanel.add(new Label("Case Name:"));
+        caseNameField = new TextField(10);
+        casePanel.add(caseNameField);
+        casePanel.add(new Label("Status:"));
+        caseStatusField = new TextField(10);
+        casePanel.add(caseStatusField);
+        addCaseBtn = new Button("Add Case");
+        casePanel.add(addCaseBtn);
+        deleteCaseBtn = new Button("Delete Case");
+        casePanel.add(deleteCaseBtn);
+        inputPanel.add(casePanel);
+
+        Panel controlPanel = new Panel(new FlowLayout());
+        assignBtn = new Button("Assign Officer to Case");
+        controlPanel.add(assignBtn);
+        saveBtn = new Button("Save Data");
+        controlPanel.add(saveBtn);
+        loadBtn = new Button("Load Data");
+        controlPanel.add(loadBtn);
+        logoutBtn = new Button("Logout");
+        controlPanel.add(logoutBtn);
+        inputPanel.add(controlPanel);
+
+        add(inputPanel, BorderLayout.NORTH);
+
+        Panel listPanel = new Panel(new GridLayout(1, 3));
+        officerList = new java.awt.List();
+        caseList = new java.awt.List();
+        assignedList = new java.awt.List();
+
+        listPanel.add(createListPanel("Officers", officerList));
+        listPanel.add(createListPanel("Cases", caseList));
+        listPanel.add(createListPanel("Assignments", assignedList));
+
+        add(listPanel, BorderLayout.CENTER);
+
+        addOfficerBtn.addActionListener(this);
+        addCaseBtn.addActionListener(this);
+        assignBtn.addActionListener(this);
+        saveBtn.addActionListener(this);
+        loadBtn.addActionListener(this);
+        deleteOfficerBtn.addActionListener(this);
+        deleteCaseBtn.addActionListener(this);
+        logoutBtn.addActionListener(this);
+
+        addWindowListener(new WindowAdapter() {
+            public void windowClosing(WindowEvent e) {
+                System.exit(0);
+            }
+        });
+
+        setLocationRelativeTo(null);
+        setVisible(true);
+    }
+
+    private Panel createListPanel(String title, java.awt.List list) {
+        Panel p = new Panel(new BorderLayout());
+        Label l = new Label(title, Label.CENTER);
+        l.setFont(new Font("Arial", Font.BOLD, 14));
+        p.add(l, BorderLayout.NORTH);
+        p.add(list, BorderLayout.CENTER);
+        return p;
+    }
+
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == addOfficerBtn) {
+            String id = officerIdField.getText().trim();
+            String name = officerNameField.getText().trim();
+            String rank = officerRankField.getText().trim();
+
+            if (!id.isEmpty() && !name.isEmpty()) {
+                officers.add(new Officer(id, name, rank));
+                updateOfficerList();
+                officerIdField.setText("");
+                officerNameField.setText("");
+                officerRankField.setText("");
+            }
+        } else if (e.getSource() == addCaseBtn) {
+            String id = caseIdField.getText().trim();
+            String name = caseNameField.getText().trim();
+            String status = caseStatusField.getText().trim();
+
+            if (!id.isEmpty() && !name.isEmpty()) {
+                cases.add(new CaseRecord(id, name, status));
+                updateCaseList();
+                caseIdField.setText("");
+                caseNameField.setText("");
+                caseStatusField.setText("");
+            }
+        } else if (e.getSource() == assignBtn) {
+            int officerIndex = officerList.getSelectedIndex();
+            int caseIndex = caseList.getSelectedIndex();
+
+            if (officerIndex >= 0 && caseIndex >= 0) {
+                Officer officer = officers.get(officerIndex);
+                CaseRecord caseRec = cases.get(caseIndex);
+                caseRec.assignedOfficerIds.add(officer.id);
+                updateAssignedList();
+            }
+        } else if (e.getSource() == deleteOfficerBtn) {
+            int index = officerList.getSelectedIndex();
+            if (index >= 0) {
+                officers.remove(index);
+                updateOfficerList();
+            }
+        } else if (e.getSource() == deleteCaseBtn) {
+            int index = caseList.getSelectedIndex();
+            if (index >= 0) {
+                cases.remove(index);
+                updateCaseList();
+            }
+        } else if (e.getSource() == saveBtn) {
+            saveData();
+        } else if (e.getSource() == loadBtn) {
+            loadData();
+        } else if (e.getSource() == logoutBtn) {
+            dispose();
+            new LoginFrame();
+        }
+    }
+
+    private void updateOfficerList() {
+        officerList.removeAll();
+        officers.sort(Comparator.comparing(o -> o.id));
+        for (Officer o : officers) officerList.add(o.toString());
+    }
+
+    private void updateCaseList() {
+        caseList.removeAll();
+        cases.sort(Comparator.comparing(c -> c.id));
+        for (CaseRecord c : cases) caseList.add(c.toString());
+    }
+
+    private void updateAssignedList() {
+        assignedList.removeAll();
+        for (CaseRecord c : cases) {
+            StringBuilder sb = new StringBuilder();
+            sb.append(c.toString()).append(" => ");
+            for (String officerId : c.assignedOfficerIds) {
+                officers.stream().filter(o -> o.id.equals(officerId))
+                        .findFirst().ifPresent(o -> sb.append(o.name).append(", "));
+            }
+            assignedList.add(sb.toString());
+        }
+    }
+
+    private void saveData() {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream("data.ser"))) {
+            oos.writeObject(officers);
+            oos.writeObject(cases);
+            showMessage("Data saved successfully.");
+        } catch (IOException e) {
+            showMessage("Error saving data: " + e.getMessage());
+        }
+    }
+
+    private void loadData() {
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream("data.ser"))) {
+            officers = (List<Officer>) ois.readObject();
+            cases = (List<CaseRecord>) ois.readObject();
+            updateOfficerList();
+            updateCaseList();
+            updateAssignedList();
+            showMessage("Data loaded successfully.");
+        } catch (IOException | ClassNotFoundException e) {
+            showMessage("Error loading data: " + e.getMessage());
+        }
+    }
+
+    private void showMessage(String msg) {
+        Dialog d = new Dialog(this, "Info", true);
+        d.setLayout(new FlowLayout());
+        d.add(new Label(msg));
+        Button ok = new Button("OK");
+        ok.addActionListener(e -> d.dispose());
+        d.add(ok);
+        d.setSize(300, 150);
+        d.setLocationRelativeTo(null);
+        d.setVisible(true);
+    }
+}
+
+/* ====================== SUPPORT CLASSES ====================== */
+class Officer implements Serializable {
+    String id, name, rank;
+
+    Officer(String id, String name, String rank) {
+        this.id = id;
+        this.name = name;
+        this.rank = rank;
+    }
+
+    public String toString() {
+        return id + " - " + name + " (" + rank + ")";
+    }
+}
+
+class CaseRecord implements Serializable {
+    String id, name, status;
+    List<String> assignedOfficerIds = new ArrayList<>();
+
+    CaseRecord(String id, String name, String status) {
+        this.id = id;
+        this.name = name;
+        this.status = status;
+    }
+
+    public String toString() {
+        return id + " - " + name + " [" + status + "]";
+    }
+}
